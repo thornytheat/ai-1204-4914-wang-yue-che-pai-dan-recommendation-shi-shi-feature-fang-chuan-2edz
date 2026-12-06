@@ -1,0 +1,61 @@
+{
+  "scenario": "evening_peak_adjacent_pair",
+  "batches": [
+    {
+      "batch_id": "req_batch_peak_A",
+      "requests": [
+        {
+          "request_id": "disp_A_001",
+          "driver_id": "drv_1001",
+          "zone_id": "zone_cbd_01",
+          "target_zone_id": "zone_techpark_n3",
+          "route_detour_km": 1.2,
+          "trajectory_steps": [
+            [1.35, 42.0, 195.0, -0.22, 24.5],
+            [1.42, 48.0, 210.0, -0.28, 22.1]
+          ]
+        },
+        {
+          "request_id": "disp_A_002",
+          "driver_id": "drv_2001",
+          "zone_id": "zone_techpark_n3",
+          "target_zone_id": "zone_cbd_01",
+          "route_detour_km": 0.6,
+          "trajectory_steps": [
+            [1.18, 65.0, 170.0, 0.08, 31.2],
+            [1.22, 60.0, 182.0, 0.04, 29.8],
+            [1.25, 58.0, 188.0, 0.01, 28.9]
+          ]
+        }
+      ]
+    },
+    {
+      "batch_id": "req_batch_peak_B",
+      "requests": [
+        {
+          "request_id": "disp_B_001",
+          "driver_id": "drv_2001",
+          "zone_id": "zone_station_south",
+          "target_zone_id": "zone_cbd_01",
+          "route_detour_km": 2.4,
+          "trajectory_steps": [
+            [1.62, 35.0, 265.0, -0.45, 18.7]
+          ]
+        },
+        {
+          "request_id": "disp_B_002",
+          "driver_id": "drv_5001",
+          "zone_id": "zone_suburb_west",
+          "target_zone_id": "zone_techpark_n3",
+          "route_detour_km": 1.8,
+          "trajectory_steps": [
+            [1.08, 88.0, 240.0, 0.18, 36.0],
+            [1.10, 84.0, 232.0, 0.16, 35.5],
+            [1.11, 82.0, 228.0, 0.15, 35.0],
+            [1.09, 86.0, 236.0, 0.17, 35.8]
+          ]
+        }
+      ]
+    }
+  ]
+}

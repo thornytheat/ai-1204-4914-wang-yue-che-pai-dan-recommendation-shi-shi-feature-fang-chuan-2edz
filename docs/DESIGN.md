@@ -20,6 +20,7 @@
 | 滚动供需 Welford 编码器 | 对有效历史轨迹做 Welford 单趟均值方差归一化，按版本指纹失效陈旧缓存 | `POST /api/features/encode` | `src/ride_eta_features/rolling_supply_encoder/welford_encoder.py` `src/ride_eta_features/rolling_supply_encoder/contracts.py` `src/ride_eta_features/rolling_supply_encoder/service.py` | `tests/test_rolling_supply_encoder.py` |
 | 区域先验兜底与 OOD 校准 | 对超时/稀疏区域执行三级历史先验回退，温度缩放校准置信度并拒识极端路况 OOD | `POST /api/features/backfill` | `src/ride_eta_features/zone_prior_backfill/prior_calibrator.py` `src/ride_eta_features/zone_prior_backfill/contracts.py` `src/ride_eta_features/zone_prior_backfill/service.py` | `tests/test_zone_prior_backfill.py` |
 | 派单特征批不变装配器 | 将变长轨迹动态 Padding 拼批并保证 `batch=1` 与混长短拼批输出严格一致 | `POST /api/dispatch/pack` | `src/ride_eta_features/dispatch_batch_packer/batch_packer.py` `src/ride_eta_features/dispatch_batch_packer/contracts.py` `src/ride_eta_features/dispatch_batch_packer/service.py` | `tests/test_dispatch_batch_packer.py` |
+| 相邻两批司机名额仲裁与名单冻结 | 两批（可同时提交）间按实际状态裁决司机归属，失败/撤回只收回本批名额，重跑不新增名额，下发名单冻结 | `POST /api/dispatch/claim` `POST /api/dispatch/transition` `POST /api/dispatch/publish` | `src/ride_eta_features/dispatch_roster_arbiter/arbiter.py` `src/ride_eta_features/dispatch_roster_arbiter/contracts.py` `src/ride_eta_features/dispatch_roster_arbiter/service.py` | `tests/test_dispatch_roster_arbiter.py` `tests/test_dispatch_adjacent_roster_e2e.py` |
 | 跨模块特征血缘台账 | 校验全链路事件守恒，落盘 SQLite WAL 运行清单并原子导出 JSON 证据 | `POST /api/pipeline/run` | `src/ride_eta_features/ride_feature_lineage/lineage_ledger.py` `src/ride_eta_features/ride_feature_lineage/contracts.py` `src/ride_eta_features/ride_feature_lineage/service.py` | `tests/test_ride_feature_lineage.py` |
 
 ## 3. 边界条件与可靠性设计
@@ -36,6 +37,9 @@
 | 置信度校准与分布外拒识 | 未校准过自信分数叠加隧道 GPS 飘移等极端 OOD 路况；直觉处理易导致：高置信放行 265 km/h 与 5400s ETA 异常值污染排序 | 网格+三分搜索拟合温度缩放降低 ECE，结合 Mahalanobis 与物理边界触发 `ood_rejected` 回退 | `src/ride_eta_features/zone_prior_backfill/prior_calibrator.py:96` | `tests/test_zone_prior_backfill.py::TestZonePriorBackfill::test_ood_extreme_road_condition_triggers_explicit_rejection` |
 | 单条与拼批推理结果一致性 | 短轨迹与长轨迹混批动态 Padding 装配；直觉处理易导致：跨样本统计或未掩码 Padding 污染池化向量导致单条与拼批不一致 | 仅用锁定区域先验归一化并对 `valid_mask==1` 做掩码注意力池化，误差 `<1e-6` | `src/ride_eta_features/dispatch_batch_packer/batch_packer.py:54` | `tests/test_dispatch_batch_packer.py::TestDispatchBatchPacker::test_batch1_vs_mixed_length_padded_batch6_invariance` |
 | 版本与参数变更缓存自动失效 | 修改算子参数或上游 DAG 拓扑后静默复用旧聚合缓存或出现依赖环；直觉处理易导致：训练推理特征错位或拓扑解析死循环 | 3 色 DFS 检环并计算 `code_version + params + upstream` 指纹，变更自动驱逐旧缓存 | `src/ride_eta_features/transform_ver_router/version_engine.py:30` | `tests/test_transform_ver_router.py::TestTransformVersionRouter::test_param_update_changes_fingerprint_and_evicts_stale_cache` |
+| 两批同时选中同一司机 | 旧批已下发、新批又选中同司机；直觉处理易导致：等旧批回执压住运力，或直接改派让同一司机出现两个归属 | 按实际状态裁决：持有批 `IN_FLIGHT/CONFIRMED/PUBLISHED` 时不可抢占（新批 `WAITING_FOR_PEER_ACK` 或 `PREEMPTED_BY_ACTIVE_PEER`）；持有批仅 `PENDING` 时可直接 `REASSIGNED_OVER_PENDING`；归属具粘性，败方后续推进不夺回 | `src/ride_eta_features/dispatch_roster_arbiter/arbiter.py` | `tests/test_dispatch_roster_arbiter.py::TestDispatchRosterArbiter::test_new_batch_waits_when_old_batch_already_dispatching` `::test_two_batches_both_in_flight_do_not_double_book` |
+| 失败/撤回只收回本批名额 | 一批失败后把别批仍在用的司机一起清掉，或重跑时重新占位导致名额膨胀 | `fail`/`withdraw` 仅删除 `owner==本批` 条目，其余保持占用，等待者按序晋升；重跑限定原始司机子集，新增即整单拒绝 | `src/ride_eta_features/dispatch_roster_arbiter/arbiter.py` | `tests/test_dispatch_roster_arbiter.py::TestDispatchRosterArbiter::test_failed_batch_releases_only_its_own_slots` `::test_failed_batch_retry_cannot_allocate_new_slots` |
+| 已下发名单不可被后续重试/撤回改动 | 名单下发后重跑或撤回改写了司机归属，导致现场收到的派单与台账不一致 | 发布生成 `PublishedRoster` 不可变快照（SHA-256 `checksum`）；发布后该批 `retry`/`fail`/`withdraw` 均 `PUBLISHED_ROSTER_IMMUTABLE`，重复发布原样返回 | `src/ride_eta_features/dispatch_roster_arbiter/arbiter.py` | `tests/test_dispatch_roster_arbiter.py::TestDispatchRosterArbiter::test_published_roster_cannot_be_changed_by_later_retry_or_withdraw` |
 
 ## 4. 核心不变式与一致性约束
 
@@ -43,6 +47,9 @@
 - 防穿越不变量：修改或追加 `event_ts > cutoff` 或 `completion_ts > cutoff` 的事件不改变任意区域的特征输出与单调水位线。
 - 批不变不变量：`batch=1` 逐条装配与 `batch=6` 混长短动态 Padding 装配在融合向量与派单打分上的最大绝对误差 `<= 1e-6`。
 - 原子落盘不变量：血缘清单通过临时文件 `fsync` + `os.replace` 原子写入，保证并发读取无半截 JSON。
+- 单司机单名额不变量：任意时刻每个 `driver_id` 至多被一个持有批占用；已下发名单中每个司机恰好出现一次，重复 claim 只计一次。
+- 释放与重跑不变量：失败/撤回落盘后只回收本批原占名额（`|released| == |owned_by_batch|`）；失败批重跑的新增司机数为 0，未新增任何名额。
+- 名单不可变不变量：`PublishedRoster.checksum` 一经产出，后续任何重试/撤回/别批状态变化都不改变该快照内容与校验和。
 
 ## 5. 运行边界与非目标范围
 

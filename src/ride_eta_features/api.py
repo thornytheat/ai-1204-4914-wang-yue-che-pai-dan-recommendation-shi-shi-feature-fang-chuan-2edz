@@ -29,6 +29,12 @@ ROUTE_TABLE: list[dict[str, str]] = [
     {"method": "POST", "path": "/api/features/encode", "summary": "Compute Welford rolling zone supply features"},
     {"method": "POST", "path": "/api/features/backfill", "summary": "Backfill timed-out/OOD zones with calibrated priors"},
     {"method": "POST", "path": "/api/dispatch/pack", "summary": "Pack dispatch feature batch with invariance audit"},
+    {"method": "POST", "path": "/api/dispatch/adjacent-pair", "summary": "Pack two adjacent dispatch batches and arbitrate driver slots"},
+    {"method": "POST", "path": "/api/dispatch/claim", "summary": "Submit or retry one dispatch batch's candidate drivers"},
+    {"method": "POST", "path": "/api/dispatch/transition", "summary": "Advance, fail, or withdraw a dispatch batch state"},
+    {"method": "POST", "path": "/api/dispatch/publish", "summary": "Freeze a batch's driver roster into an immutable snapshot"},
+    {"method": "GET", "path": "/api/dispatch/roster", "summary": "Read the publishable driver roster plan"},
+    {"method": "GET", "path": "/api/dispatch/rosters", "summary": "List immutable published driver rosters"},
     {"method": "POST", "path": "/api/pipeline/run", "summary": "Execute full M1-M7 feature pipeline and record lineage"},
     {"method": "GET", "path": "/api/lineage/runs", "summary": "List persisted feature lineage runs"},
 ]
@@ -203,6 +209,78 @@ def dispatch(
             return HTTPStatus.OK, {
                 "packed_batch": res.packed_batch,
                 "invariance_audit": res.invariance_audit,
+            }
+
+        if verb == "POST" and route == "/api/dispatch/adjacent-pair":
+            stream = body.get("stream") or _default_sample_json("trip_stream_normal.json")
+            priors = body.get("priors") or _default_sample_json("zone_historical_priors.json")
+            versions = body.get("versions") or _default_sample_json("transform_versions.json")
+            batches = body.get("batches")
+            if batches is None:
+                raise ValueError("Missing required field: batches (list of {batch_id, requests}).")
+            batch_requests = []
+            for entry in batches:
+                if not isinstance(entry, dict) or "batch_id" not in entry:
+                    raise ValueError("Each batch entry must contain batch_id and requests.")
+                batch_requests.append((str(entry["batch_id"]), entry.get("requests") or []))
+            result = ctx.service.pack_adjacent_batches(
+                stream_payload=stream,
+                priors_payload=priors,
+                versions_payload=versions,
+                batch_requests=batch_requests,
+            )
+            return HTTPStatus.OK, result
+
+        if verb == "POST" and route == "/api/dispatch/claim":
+            if "batch_id" not in body:
+                return HTTPStatus.BAD_REQUEST, {"error": "Missing required field: batch_id"}
+            claims = body.get("claims")
+            packed_batch = body.get("packed_batch")
+            if claims is None and packed_batch is None:
+                return HTTPStatus.BAD_REQUEST, {"error": "Missing required field: claims or packed_batch"}
+            result = ctx.service.submit_batch(
+                str(body["batch_id"]),
+                claims if claims is not None else packed_batch,
+                submission_seq=body.get("submission_seq"),
+            )
+            status_code = HTTPStatus.OK if result.accepted else HTTPStatus.CONFLICT
+            return status_code, result.to_dict()
+
+        if verb == "POST" and route == "/api/dispatch/transition":
+            if "batch_id" not in body or "action" not in body:
+                return HTTPStatus.BAD_REQUEST, {"error": "Missing required fields: batch_id, action"}
+            batch_id = str(body["batch_id"])
+            action = str(body["action"]).lower()
+            reason = str(body.get("reason", ""))
+            if action == "in_flight":
+                result = ctx.service.mark_batch_in_flight(batch_id)
+            elif action == "confirm":
+                result = ctx.service.confirm_batch(batch_id)
+            elif action == "fail":
+                result = ctx.service.fail_batch(batch_id, reason=reason or "BATCH_FAILED")
+            elif action == "withdraw":
+                result = ctx.service.withdraw_batch(batch_id, reason=reason or "BATCH_WITHDRAWN")
+            else:
+                return HTTPStatus.BAD_REQUEST, {"error": f"Unknown transition action: {action}"}
+            status_code = HTTPStatus.OK if result.accepted else HTTPStatus.CONFLICT
+            return status_code, result.to_dict()
+
+        if verb == "POST" and route == "/api/dispatch/publish":
+            # batch_id is optional: omitted means "publish the whole current plan".
+            result = ctx.service.publish_batch_roster(
+                str(body["batch_id"]) if body.get("batch_id") is not None else None,
+            )
+            status_code = HTTPStatus.OK if result.accepted else HTTPStatus.CONFLICT
+            return status_code, result.to_dict()
+
+        if verb == "GET" and route == "/api/dispatch/roster":
+            return HTTPStatus.OK, ctx.service.roster_plan().to_dict()
+
+        if verb == "GET" and route == "/api/dispatch/rosters":
+            rosters = ctx.service.list_published_rosters()
+            return HTTPStatus.OK, {
+                "count": len(rosters),
+                "rosters": [roster.to_dict() for roster in rosters],
             }
 
         if verb == "POST" and route == "/api/pipeline/run":

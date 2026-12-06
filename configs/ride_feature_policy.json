@@ -53,5 +53,10 @@
     "max_seq_len": 16,
     "invariance_atol": 1e-6,
     "scoring_weights": [0.28, -0.22, -0.31, 0.19, 0.14]
+  },
+  "roster_arbiter": {
+    "max_adjacent_batches": 2,
+    "max_slots_per_driver": 1,
+    "freeze_published_rosters": true
   }
 }

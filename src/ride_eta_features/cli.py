@@ -233,6 +233,68 @@ def run_lineage_command(
         store.close()
 
 
+def run_adjacent_roster_command(
+    batch_requests_doc: str | None,
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    """Arbitrate driver slots between two adjacent dispatch batches from one JSON document."""
+    target = Path(batch_requests_doc) if batch_requests_doc else (_sample_dir() / "dispatch_adjacent_batches.json")
+    doc = _load_json(target)
+    samples = _sample_dir()
+    stream = _load_json(samples / "trip_stream_normal.json")
+    priors = _load_json(samples / "zone_historical_priors.json")
+    versions = _load_json(samples / "transform_versions.json")
+
+    raw_batches = doc.get("batches") or []
+    if not raw_batches:
+        raise ValueError(f"Expected a non-empty batches array in {target}")
+    batch_requests = [
+        (str(entry["batch_id"]), entry.get("requests") or [])
+        for entry in raw_batches
+    ]
+
+    store, service = _build_service(db_path)
+    try:
+        result = service.pack_adjacent_batches(
+            stream_payload=stream,
+            priors_payload=priors,
+            versions_payload=versions,
+            batch_requests=batch_requests,
+        )
+        plan = result["roster_plan"]
+        # The roster command actually dispatches both adjacent batches, then freezes the
+        # roster that was sent.  A second publish must be a byte-for-byte no-op.
+        for batch_id, _ in batch_requests:
+            service.mark_batch_in_flight(batch_id)
+        published = service.roster_arbiter.publish()
+        replay_target = (
+            published.roster.batch_ids[0]
+            if published.accepted and published.roster is not None and published.roster.batch_ids
+            else None
+        )
+        replayed = service.roster_arbiter.publish(replay_target) if replay_target is not None else None
+        return {
+            "command": "roster",
+            "status": "ok",
+            "packed_batch_sizes": {
+                batch_id: batch["batch_size"] for batch_id, batch in result["packed_batches"].items()
+            },
+            "roster_plan": plan,
+            "dispatch_states": [
+                batch.to_dict() for batch in service.roster_arbiter.batches()
+            ],
+            "published_roster": published.to_dict(),
+            "replay_checksum_unchanged": bool(
+                replayed is not None
+                and replayed.accepted
+                and replayed.roster is not None
+                and replayed.roster.checksum == published.roster.checksum
+            ),
+        }
+    finally:
+        store.close()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ride_eta_features",
@@ -254,6 +316,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument("--stream", default=None, help="Path to telemetry stream JSON.")
     p_pack.add_argument("--requests", default=None, help="Path to dispatch requests JSON.")
 
+    p_roster = sub.add_parser(
+        "roster",
+        help="Arbitrate driver slots between two adjacent dispatch batches and publish a roster.",
+    )
+    p_roster.add_argument(
+        "--batches",
+        default=None,
+        help="Path to adjacent batch requests JSON (defaults to sample_data/dispatch_adjacent_batches.json).",
+    )
+
     p_lin = sub.add_parser("lineage", help="Inspect or atomically export persisted lineage runs.")
     p_lin.add_argument("--run-id", default=None, help="Specific run_id to inspect or export.")
     p_lin.add_argument("--export-path", default=None, help="Output JSON path for atomic run export.")
@@ -272,6 +344,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         payload = run_watermark_command(stream_path=args.stream, db_path=args.db)
     elif args.command == "pack":
         payload = run_pack_command(stream_path=args.stream, requests_path=args.requests, db_path=args.db)
+    elif args.command == "roster":
+        payload = run_adjacent_roster_command(args.batches, db_path=args.db)
     elif args.command == "lineage":
         payload = run_lineage_command(
             db_path=args.db,
