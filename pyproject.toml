@@ -1,0 +1,18 @@
+[build-system]
+requires = []
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ride-eta-features"
+version = "0.1.0"
+description = "Real-time ride-hailing dispatch recommendation feature pipeline with anti-leakage watermark gating and timeout prior backfill."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+ride-eta-features = "ride_eta_features.cli:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

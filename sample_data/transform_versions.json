@@ -1,0 +1,53 @@
+{
+  "family": "dispatch_supply_eta",
+  "versions": [
+    {
+      "version_id": "v1.0-linear-eta",
+      "family": "dispatch_supply_eta",
+      "code_version": "1.0.4",
+      "effective_from": 1733290000.0,
+      "effective_to": 1733300000.0,
+      "upstream_nodes": ["raw_gps_gate"],
+      "params": {
+        "window_sec": 300,
+        "variance_eps": 1e-6,
+        "clip_zscore": 5.0,
+        "surge_power": 1.0
+      }
+    },
+    {
+      "version_id": "v2.0-welford-eta",
+      "family": "dispatch_supply_eta",
+      "code_version": "2.0.1",
+      "effective_from": 1733300000.0,
+      "effective_to": 1733310000.0,
+      "upstream_nodes": ["raw_gps_gate", "supply_zscore_norm"],
+      "params": {
+        "window_sec": 300,
+        "variance_eps": 1e-6,
+        "clip_zscore": 4.5,
+        "surge_power": 1.15
+      }
+    }
+  ],
+  "conflict_candidate": {
+    "version_id": "v2.1-overlap-canary",
+    "family": "dispatch_supply_eta",
+    "code_version": "2.1.0",
+    "effective_from": 1733300200.0,
+    "effective_to": 1733308000.0,
+    "upstream_nodes": ["raw_gps_gate"],
+    "params": {
+      "window_sec": 300,
+      "variance_eps": 1e-5,
+      "clip_zscore": 4.0,
+      "surge_power": 1.2
+    }
+  },
+  "dag_edges": {
+    "raw_gps_gate": [],
+    "supply_zscore_norm": ["raw_gps_gate"],
+    "prior_backfill_node": ["supply_zscore_norm"],
+    "dispatch_pack_node": ["prior_backfill_node"]
+  }
+}

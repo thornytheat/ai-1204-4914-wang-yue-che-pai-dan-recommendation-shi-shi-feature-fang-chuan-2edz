@@ -1,0 +1,2 @@
+# Pure Python 3.11 standard library project (zero third-party runtime dependencies).
+# No pip or uv install is required for local execution or container builds.

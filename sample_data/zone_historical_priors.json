@@ -1,0 +1,121 @@
+{
+  "timeslot": "weekday_evening_peak",
+  "zone_to_district": {
+    "zone_cbd_01": "dist_chaoyang",
+    "zone_techpark_n3": "dist_haidian",
+    "zone_station_south": "dist_fengtai",
+    "zone_airport_t2": "dist_shunyi",
+    "zone_suburb_west": "dist_haidian",
+    "zone_empty_dock": "dist_tongzhou",
+    "zone_surge_const": "dist_chaoyang",
+    "zone_ood_tunnel": "dist_shunyi"
+  },
+  "zone_priors": {
+    "zone_cbd_01": {
+      "surge_ratio": 1.40,
+      "driver_wait_sec": 50.0,
+      "pickup_eta_sec": 215.0,
+      "supply_demand_gap": -0.25,
+      "cruising_speed_kmh": 22.0,
+      "std_vector": [0.18, 12.0, 38.0, 0.14, 4.5],
+      "sample_count": 4820
+    },
+    "zone_techpark_n3": {
+      "surge_ratio": 1.20,
+      "driver_wait_sec": 62.0,
+      "pickup_eta_sec": 180.0,
+      "supply_demand_gap": 0.05,
+      "cruising_speed_kmh": 30.0,
+      "std_vector": [0.15, 14.0, 32.0, 0.12, 5.2],
+      "sample_count": 3910
+    },
+    "zone_station_south": {
+      "surge_ratio": 1.65,
+      "driver_wait_sec": 34.0,
+      "pickup_eta_sec": 270.0,
+      "supply_demand_gap": -0.46,
+      "cruising_speed_kmh": 18.5,
+      "std_vector": [0.22, 10.0, 44.0, 0.16, 4.0],
+      "sample_count": 5120
+    },
+    "zone_airport_t2": {
+      "surge_ratio": 1.32,
+      "driver_wait_sec": 104.0,
+      "pickup_eta_sec": 300.0,
+      "supply_demand_gap": 0.12,
+      "cruising_speed_kmh": 46.0,
+      "std_vector": [0.16, 22.0, 52.0, 0.15, 7.5],
+      "sample_count": 3260
+    },
+    "zone_suburb_west": {
+      "surge_ratio": 1.08,
+      "driver_wait_sec": 88.0,
+      "pickup_eta_sec": 240.0,
+      "supply_demand_gap": 0.18,
+      "cruising_speed_kmh": 36.0,
+      "std_vector": [0.12, 18.0, 45.0, 0.15, 6.0],
+      "sample_count": 1480
+    }
+  },
+  "district_priors": {
+    "dist_chaoyang": {
+      "surge_ratio": 1.36,
+      "driver_wait_sec": 55.0,
+      "pickup_eta_sec": 220.0,
+      "supply_demand_gap": -0.20,
+      "cruising_speed_kmh": 24.0,
+      "std_vector": [0.20, 15.0, 42.0, 0.18, 5.5],
+      "sample_count": 21500
+    },
+    "dist_haidian": {
+      "surge_ratio": 1.16,
+      "driver_wait_sec": 70.0,
+      "pickup_eta_sec": 198.0,
+      "supply_demand_gap": 0.08,
+      "cruising_speed_kmh": 32.0,
+      "std_vector": [0.18, 16.0, 38.0, 0.16, 6.2],
+      "sample_count": 18900
+    },
+    "dist_fengtai": {
+      "surge_ratio": 1.52,
+      "driver_wait_sec": 44.0,
+      "pickup_eta_sec": 255.0,
+      "supply_demand_gap": -0.35,
+      "cruising_speed_kmh": 21.0,
+      "std_vector": [0.24, 14.0, 46.0, 0.19, 5.0],
+      "sample_count": 15400
+    },
+    "dist_shunyi": {
+      "surge_ratio": 1.28,
+      "driver_wait_sec": 96.0,
+      "pickup_eta_sec": 288.0,
+      "supply_demand_gap": 0.10,
+      "cruising_speed_kmh": 42.0,
+      "std_vector": [0.19, 24.0, 56.0, 0.18, 8.0],
+      "sample_count": 11200
+    }
+  },
+  "city_global_prior": {
+    "surge_ratio": 1.25,
+    "driver_wait_sec": 68.0,
+    "pickup_eta_sec": 230.0,
+    "supply_demand_gap": -0.05,
+    "cruising_speed_kmh": 28.0,
+    "std_vector": [0.25, 20.0, 55.0, 0.22, 7.0],
+    "sample_count": 148000
+  },
+  "calibration_validation_pairs": [
+    {"raw_logit": 4.2, "label": 1},
+    {"raw_logit": 3.8, "label": 1},
+    {"raw_logit": 3.5, "label": 0},
+    {"raw_logit": 3.2, "label": 1},
+    {"raw_logit": 2.9, "label": 0},
+    {"raw_logit": 2.6, "label": 1},
+    {"raw_logit": 2.1, "label": 0},
+    {"raw_logit": -2.4, "label": 1},
+    {"raw_logit": -3.0, "label": 0},
+    {"raw_logit": -3.5, "label": 0},
+    {"raw_logit": -4.0, "label": 0},
+    {"raw_logit": 3.9, "label": 1}
+  ]
+}

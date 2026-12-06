@@ -1,0 +1,19 @@
+services:
+  ride-eta-features:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${RIDE_FEATURES_HOST_PORT:-18214}:8000"
+    environment:
+      RIDE_FEATURES_HOST: "0.0.0.0"
+      RIDE_FEATURES_PORT: "8000"
+      RIDE_FEATURES_DB: "/tmp/ride_eta_features.sqlite3"
+      RIDE_FEATURES_EXPORT_DIR: "/tmp/ride_eta_exports"
+      RIDE_FEATURES_POLICY: "/app/configs/ride_feature_policy.json"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s

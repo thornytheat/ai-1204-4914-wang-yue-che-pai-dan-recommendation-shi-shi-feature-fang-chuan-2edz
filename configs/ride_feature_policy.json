@@ -1,0 +1,57 @@
+{
+  "service_name": "ride_eta_features",
+  "schema_version": "2026.12.v1",
+  "watermark": {
+    "default_window_sec": 300,
+    "allowed_lateness_sec": 45,
+    "max_clock_skew_sec": 0,
+    "strict_half_open": true,
+    "block_future_completion": true
+  },
+  "isolator": {
+    "max_quarantine_retention_sec": 86400,
+    "empty_positive_default_score": 0.0,
+    "reason_codes": [
+      "LATE_GPS_PING",
+      "EXPIRED_ORDER_BEACON",
+      "STALE_SUPPLY_HEARTBEAT",
+      "FUTURE_TIMESTAMP_LEAK",
+      "FUTURE_COMPLETION_LEAK",
+      "OUT_OF_WINDOW_EVENT",
+      "INVALID_TELEMETRY"
+    ]
+  },
+  "transform_router": {
+    "default_family": "dispatch_supply_eta",
+    "reject_overlap_versions": true,
+    "require_acyclic_dag": true
+  },
+  "rolling_encoder": {
+    "variance_eps": 1e-6,
+    "min_valid_events_fresh": 3,
+    "max_freshness_lag_sec": 120,
+    "feature_order": [
+      "surge_ratio",
+      "driver_wait_sec",
+      "pickup_eta_sec",
+      "supply_demand_gap",
+      "cruising_speed_kmh"
+    ]
+  },
+  "prior_backfill": {
+    "temperature_init": 1.65,
+    "temperature_min": 0.25,
+    "temperature_max": 8.0,
+    "ood_mahalanobis_threshold": 4.5,
+    "ood_speed_kmh_bounds": [1.5, 130.0],
+    "ood_pickup_eta_bounds": [15.0, 3600.0],
+    "ood_surge_bounds": [0.5, 6.0],
+    "min_calibrated_confidence": 0.55
+  },
+  "batch_packer": {
+    "pad_value": 0.0,
+    "max_seq_len": 16,
+    "invariance_atol": 1e-6,
+    "scoring_weights": [0.28, -0.22, -0.31, 0.19, 0.14]
+  }
+}
